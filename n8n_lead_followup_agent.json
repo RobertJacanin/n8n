@@ -1,0 +1,240 @@
+{
+  "name": "AI Lead Follow-Up Agent (Email + SMS)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{json: {\n  name: $json.name,\n  email: $json.email,\n  phone: $json.phone,\n  service: $json.service\n}}];"
+      },
+      "id": "2",
+      "name": "Data Cleanup",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are an assistant that writes follow-up messages for small businesses.\"},\n    {\"role\": \"user\", \"content\": \"Write a short, friendly follow-up to a lead named {{$json.name}} interested in {{$json.service}}. End with a call-to-action.\"}\n  ]\n}"
+      },
+      "id": "3",
+      "name": "AI Draft Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        750,
+        300
+      ],
+      "credentials": {
+        "httpBasicAuth": "OpenAI API"
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "yourbiz@email.com",
+        "toEmail": "={{$json[\"email\"]}}",
+        "subject": "Thanks for reaching out!",
+        "text": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}"
+      },
+      "id": "4",
+      "name": "Send Email (Gmail)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "from": "+1234567890",
+        "to": "={{$json[\"phone\"]}}",
+        "message": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}"
+      },
+      "id": "5",
+      "name": "Send SMS (Twilio)",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        400
+      ],
+      "credentials": {
+        "twilioApi": "Twilio API"
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "days"
+      },
+      "id": "6",
+      "name": "Delay 2 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are an assistant that writes polite follow-up reminders.\"},\n    {\"role\": \"user\", \"content\": \"Write a short reminder follow-up for {{$json.name}} interested in {{$json.service}}.\"}\n  ]\n}"
+      },
+      "id": "7",
+      "name": "AI Draft Follow-Up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        300
+      ],
+      "credentials": {
+        "httpBasicAuth": "OpenAI API"
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "yourbiz@email.com",
+        "toEmail": "={{$json[\"email\"]}}",
+        "subject": "Just following up!",
+        "text": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}"
+      },
+      "id": "8",
+      "name": "Send Follow-Up Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "from": "+1234567890",
+        "to": "={{$json[\"phone\"]}}",
+        "message": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}"
+      },
+      "id": "9",
+      "name": "Send Follow-Up SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        400
+      ],
+      "credentials": {
+        "twilioApi": "Twilio API"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Data Cleanup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Cleanup": {
+      "main": [
+        [
+          {
+            "node": "AI Draft Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Draft Message": {
+      "main": [
+        {
+          "node": "Send Email (Gmail)",
+          "type": "main",
+          "index": 0
+        },
+        {
+          "node": "Send SMS (Twilio)",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    },
+    "Send Email (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Delay 2 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SMS (Twilio)": {
+      "main": [
+        [
+          {
+            "node": "Delay 2 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delay 2 Days": {
+      "main": [
+        [
+          {
+            "node": "AI Draft Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Draft Follow-Up": {
+      "main": [
+        {
+          "node": "Send Follow-Up Email",
+          "type": "main",
+          "index": 0
+        },
+        {
+          "node": "Send Follow-Up SMS",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    }
+  }
+}
