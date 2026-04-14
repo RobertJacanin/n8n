@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Get in touch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1814;
+    --ink-mid: #6b6860;
+    --ink-light: #c2bfb8;
+    --cream: #f7f4ef;
+    --paper: #fffdf9;
+    --accent: #c8622a;
+    --accent-light: #f5ede6;
+    --rule: #e8e3db;
+    --success: #2d6a4f;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 3rem 1.5rem 4rem;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 600px;
+  }
+
+  .masthead {
+    margin-bottom: 2.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink);
+    margin-bottom: 0.75rem;
+  }
+
+  .subtitle {
+    font-size: 15px;
+    font-weight: 300;
+    color: var(--ink-mid);
+    line-height: 1.6;
+  }
+
+  .form-card {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 2rem 2rem 2.5rem;
+  }
+
+  .section-title {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-light);
+    margin-bottom: 1.25rem;
+  }
+
+  .section-title:not(:first-child) {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 1rem;
+  }
+
+  .field:last-child { margin-bottom: 0; }
+
+  label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  label .req {
+    color: var(--accent);
+    margin-left: 2px;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  select,
+  textarea {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--ink);
+    background: var(--cream);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 10px 13px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  input::placeholder, textarea::placeholder { color: var(--ink-light); }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    background: var(--paper);
+  }
+
+  input.error, select.error { border-color: #c0392b; }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23c2bfb8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 13px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+
+  textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
+
+  .submit-wrap { margin-top: 2rem; }
+
+  button[type="submit"] {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: var(--paper);
+    background: var(--ink);
+    border: none;
+    border-radius: 3px;
+    padding: 13px 28px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button[type="submit"]:hover { background: #2e2b26; }
+  button[type="submit"]:active { transform: scale(0.98); }
+
+  .arrow {
+    display: inline-block;
+    transition: transform 0.2s;
+  }
+  button[type="submit"]:hover .arrow { transform: translateX(4px); }
+
+  .note {
+    font-size: 12px;
+    font-weight: 300;
+    color: var(--ink-light);
+    margin-top: 12px;
+  }
+
+  .success-screen {
+    display: none;
+    text-align: center;
+    padding: 3rem 1.5rem;
+  }
+
+  .success-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1.5px solid var(--success);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.25rem;
+  }
+
+  .success-screen h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem;
+    font-weight: 400;
+    margin-bottom: 0.6rem;
+  }
+
+  .success-screen p {
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--ink-mid);
+  }
+
+  @media (max-width: 480px) {
+    .row { grid-template-columns: 1fr; }
+    .form-card { padding: 1.5rem 1.25rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <p class="eyebrow">New inquiry</p>
+    <h1>Let's work<br>together.</h1>
+    <p class="subtitle">Tell us about your business and what you're looking for — we'll follow up within one business day.</p>
+  </div>
+
+  <div class="form-card">
+    <form id="lead-form" novalidate>
+
+      <p class="section-title">About your business</p>
+
+      <div class="row">
+        <div class="field">
+          <label for="biz-name">Business name <span class="req">*</span></label>
+          <input type="text" id="biz-name" name="business" placeholder="Acme Co." autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label for="contact-name">Your name</label>
+          <input type="text" id="contact-name" name="name" placeholder="Jane Smith" autocomplete="name" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="email">Email address <span class="req">*</span></label>
+          <input type="email" id="email" name="email" placeholder="jane@acme.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <input type="tel" id="phone" name="phone" placeholder="+1 (305) 000-0000" autocomplete="tel" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="biz-size">Business size</label>
+          <select id="biz-size" name="size">
+            <option value="" disabled selected>Select…</option>
+            <option>1 — just me</option>
+            <option>2–10 employees</option>
+            <option>11–50 employees</option>
+            <option>51–200 employees</option>
+            <option>200+ employees</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="industry">Industry</label>
+          <select id="industry" name="industry">
+            <option value="" disabled selected>Select…</option>
+            <option>Retail</option>
+            <option>Healthcare</option>
+            <option>Real estate</option>
+            <option>Legal</option>
+            <option>Construction</option>
+            <option>Food &amp; hospitality</option>
+            <option>Technology</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="section-title">What you need</p>
+
+      <div class="field">
+        <label for="service">Primary service <span class="req">*</span></label>
+        <select id="service" name="service">
+          <option value="" disabled selected>Select a service…</option>
+          <option>Website design</option>
+          <option>SEO &amp; content</option>
+          <option>Paid advertising</option>
+          <option>Social media management</option>
+          <option>Email marketing</option>
+          <option>Full marketing package</option>
+          <option>Not sure — need a consultation</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="budget">Monthly budget</label>
+          <select id="budget" name="budget">
+            <option value="" disabled selected>Select…</option>
+            <option>Under $500</option>
+            <option>$500 – $1,500</option>
+            <option>$1,500 – $5,000</option>
+            <option>$5,000+</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="timeline">Timeline</label>
+          <select id="timeline" name="timeline">
+            <option value="" disabled selected>Select…</option>
+            <option>ASAP</option>
+            <option>Within 1 month</option>
+            <option>1–3 months</option>
+            <option>Just exploring</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="notes">Anything else?</label>
+        <textarea id="notes" name="notes" placeholder="Describe your goals, challenges, or any specific requests…"></textarea>
+      </div>
+
+      <div class="submit-wrap">
+        <button type="submit">
+          Send inquiry <span class="arrow">→</span>
+        </button>
+        <p class="note">Fields marked <span style="color:var(--accent)">*</span> are required. We'll never share your information.</p>
+      </div>
+
+    </form>
+
+    <div class="success-screen" id="success">
+      <div class="success-icon">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M4 10.5l4.5 4.5 7.5-9" stroke="#2d6a4f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>You're all set.</h2>
+      <p>Thanks for reaching out. We'll be in touch within one business day.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const WEBHOOK_URL = 'http://n8n-1-31qh.onrender.com/webhook-test/237f399a-bf2a-49c5-8a37-9754d30339e6';
+
+  document.getElementById('lead-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const required = ['biz-name', 'email', 'service'];
+    let valid = true;
+
+    required.forEach(id => {
+      const el = document.getElementById(id);
+      el.classList.remove('error');
+      if (!el.value.trim()) {
+        el.classList.add('error');
+        valid = false;
+      }
+    });
+
+    if (!valid) return;
+
+    const payload = {
+      business: document.getElementById('biz-name').value,
+      name:     document.getElementById('contact-name').value,
+      email:    document.getElementById('email').value,
+      phone:    document.getElementById('phone').value,
+      size:     document.getElementById('biz-size').value,
+      industry: document.getElementById('industry').value,
+      service:  document.getElementById('service').value,
+      budget:   document.getElementById('budget').value,
+      timeline: document.getElementById('timeline').value,
+      notes:    document.getElementById('notes').value,
+    };
+
+    try {
+      await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      console.warn('Webhook error:', err);
+    }
+
+    document.getElementById('lead-form').style.display = 'none';
+    document.getElementById('success').style.display = 'block';
+  });
+</script>
+</body>
+</html>
