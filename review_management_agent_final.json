@@ -1,0 +1,641 @@
+{
+  "name": "Review Management Agent (Remind → Monitor → Respond)",
+  "nodes": [
+    {
+      "id": "webhook_enroll",
+      "name": "Enroll Client (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [ -680, -100 ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "review-agent/enroll",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "set_enroll",
+      "name": "Normalize Client Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [ -450, -100 ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            { "id": "1", "name": "clientName",        "value": "={{$json.clientName}}",        "type": "string" },
+            { "id": "2", "name": "businessName",       "value": "={{$json.businessName}}",       "type": "string" },
+            { "id": "3", "name": "email",              "value": "={{$json.email}}",              "type": "string" },
+            { "id": "4", "name": "phone",              "value": "={{$json.phone}}",              "type": "string" },
+            { "id": "5", "name": "reviewLinkGoogle",   "value": "={{$json.reviewLinkGoogle}}",   "type": "string" },
+            { "id": "6", "name": "reviewLinkFacebook", "value": "={{$json.reviewLinkFacebook}}", "type": "string" },
+            { "id": "7", "name": "notes",              "value": "={{$json.notes}}",              "type": "string" },
+            { "id": "8", "name": "daysAfterJob",       "value": "={{$json.daysAfterJob || 3}}",  "type": "number" },
+            { "id": "9", "name": "maxReminders",       "value": "={{$json.maxReminders || 2}}",  "type": "number" },
+            { "id": "10","name": "sendEmail",          "value": "={{$json.sendEmail !== false}}", "type": "boolean" },
+            { "id": "11","name": "sendSms",            "value": "={{$json.sendSms === true}}",   "type": "boolean" },
+            { "id": "12","name": "jobCompletedAt",     "value": "={{$json.jobCompletedAt || new Date().toISOString()}}", "type": "string" }
+          ]
+        },
+        "options": { "includeBinaryData": false }
+      }
+    },
+    {
+      "id": "fn_compute_schedule",
+      "name": "Compute First Reminder Date",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [ -240, -100 ],
+      "parameters": {
+        "jsCode": "const d = new Date($input.first().json.jobCompletedAt);\nd.setDate(d.getDate() + Number($input.first().json.daysAfterJob || 3));\nreturn [{ json: { ...$input.first().json, nextReminderAt: d.toISOString(), remindersSent: 0, status: 'active' } }];"
+      }
+    },
+    {
+      "id": "gs_clients_create",
+      "name": "Clients → Sheets (Append)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [ -20, -100 ],
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "={{$env.CLIENTS_SHEET_ID}}", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Clients", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "clientName":        "={{$json.clientName}}",
+            "businessName":      "={{$json.businessName}}",
+            "email":             "={{$json.email}}",
+            "phone":             "={{$json.phone}}",
+            "reviewLinkGoogle":  "={{$json.reviewLinkGoogle}}",
+            "reviewLinkFacebook":"={{$json.reviewLinkFacebook}}",
+            "notes":             "={{$json.notes}}",
+            "jobCompletedAt":    "={{$json.jobCompletedAt}}",
+            "daysAfterJob":      "={{$json.daysAfterJob}}",
+            "maxReminders":      "={{$json.maxReminders}}",
+            "sendEmail":         "={{$json.sendEmail}}",
+            "sendSms":           "={{$json.sendSms}}",
+            "remindersSent":     "={{$json.remindersSent}}",
+            "nextReminderAt":    "={{$json.nextReminderAt}}",
+            "status":            "={{$json.status}}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google_sheets_cred",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "respond_enroll",
+      "name": "Return Enroll OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [ 200, -100 ],
+      "parameters": {
+        "responseBody": "={{ JSON.stringify({ ok: true, ...($json) }) }}",
+        "responseCode": 200
+      }
+    },
+
+    {
+      "id": "cron_reminders",
+      "name": "DAILY 10:00 – Send Reminders",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [ -680, 220 ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "cronExpression", "expression": "0 10 * * *" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gs_clients_read",
+      "name": "Clients Due Now",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [ -450, 220 ],
+      "parameters": {
+        "operation": "readRows",
+        "documentId": { "__rl": true, "value": "={{$env.CLIENTS_SHEET_ID}}", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Clients", "mode": "name" },
+        "filtersUI": {
+          "values": [
+            { "lookupColumn": "status", "lookupValue": "active" }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google_sheets_cred",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "fn_filter_due",
+      "name": "Filter Clients Due Today",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [ -240, 220 ],
+      "parameters": {
+        "jsCode": "const now = new Date();\nreturn $input.all().filter(item => {\n  const next = new Date(item.json.nextReminderAt);\n  return next <= now;\n});"
+      }
+    },
+    {
+      "id": "fn_build_email",
+      "name": "Build Email Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [ -20, 220 ],
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const j = item.json;\n  const body = `Hi ${j.clientName || 'there'},\\n\\nThanks again for choosing ${j.businessName}. Could you take 30 seconds to leave us a quick review? It really helps!\\n\\nGoogle: ${j.reviewLinkGoogle || ''}\\nFacebook: ${j.reviewLinkFacebook || ''}\\n\\nIf anything wasn't perfect, just reply to this email so we can fix it.\\n\\n— ${j.businessName}`;\n  return { json: { ...j, emailSubject: `${j.businessName}: Quick review request`, emailBody: body } };\n});"
+      }
+    },
+    {
+      "id": "smtp_email",
+      "name": "Send Email (SMTP/Gmail)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [ 200, 140 ],
+      "parameters": {
+        "fromEmail": "={{$env.SMTP_USER}}",
+        "toEmail": "={{$json.email}}",
+        "subject": "={{$json.emailSubject}}",
+        "text": "={{$json.emailBody}}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "smtp_cred",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "id": "if_sms_enabled",
+      "name": "SMS Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [ 200, 320 ],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "sms_check",
+              "leftValue": "={{$env.SMS_ENABLED === 'true' && $json.sendSms === 'TRUE'}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "http_sms",
+      "name": "Send SMS (HTTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ 420, 220 ],
+      "parameters": {
+        "url": "={{$env.SMS_API_URL}}",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"to\":\"{{$json.phone}}\",\"text\":\"Hi {{$json.clientName || 'there'}}, thanks for choosing {{$json.businessName}}! Please leave a review: Google: {{$json.reviewLinkGoogle}} Facebook: {{$json.reviewLinkFacebook}}\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "fn_update_counters",
+      "name": "Update reminder counters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [ 620, 220 ],
+      "parameters": {
+        "jsCode": "const next = (last) => { const d = new Date(last); d.setDate(d.getDate() + 7); return d.toISOString(); };\nconst j = $input.first().json;\nconst sent = (Number(j.remindersSent) || 0) + 1;\nreturn [{ json: {\n  row_number: j.row_number,\n  remindersSent: sent,\n  nextReminderAt: next(new Date()),\n  status: sent >= (Number(j.maxReminders) || 2) ? 'complete' : 'active'\n}}];"
+      }
+    },
+    {
+      "id": "gs_clients_update",
+      "name": "Clients → Sheets (Update)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [ 820, 220 ],
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "value": "={{$env.CLIENTS_SHEET_ID}}", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Clients", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "remindersSent":  "={{$json.remindersSent}}",
+            "nextReminderAt": "={{$json.nextReminderAt}}",
+            "status":         "={{$json.status}}"
+          },
+          "matchingColumns": ["row_number"]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google_sheets_cred",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+
+    {
+      "id": "cron_reviews",
+      "name": "Every 15 min – Monitor Reviews",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [ -680, 610 ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "minutes", "minutesInterval": 15 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http_gbp_reviews",
+      "name": "Google Business Profile → List Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ -450, 520 ],
+      "parameters": {
+        "url": "={{`https://mybusiness.googleapis.com/v4/accounts/${$env.GBP_ACCOUNT_ID}/locations/${$env.GBP_LOCATION_ID}/reviews`}}",
+        "method": "GET",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [ { "name": "pageSize", "value": "50" } ]
+        },
+        "options": { "retryOnFail": true, "maxRetries": 3 }
+      }
+    },
+    {
+      "id": "http_fb_ratings",
+      "name": "Facebook Page → List Ratings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ -450, 700 ],
+      "parameters": {
+        "url": "={{`https://graph.facebook.com/v19.0/${$env.FB_PAGE_ID}/ratings`}}",
+        "method": "GET",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "access_token", "value": "={{$env.FB_ACCESS_TOKEN}}" },
+            { "name": "fields", "value": "reviewer{name},rating,review_text,created_time,id" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fn_merge_reviews",
+      "name": "Merge & Normalize Reviews",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [ -240, 610 ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = [];\nconst inputs = $input.all();\nconst gbpItem = inputs.find(i => i.json.reviews !== undefined || Array.isArray(i.json));\nconst fbItem  = inputs.find(i => i.json.data !== undefined);\nif (gbpItem) {\n  const gbp = gbpItem.json.reviews || (Array.isArray(gbpItem.json) ? gbpItem.json : []);\n  for (const r of gbp) out.push({ json: { platform: 'google', id: r.reviewId || r.name, author: r.reviewer?.displayName, rating: r.starRating || r.rating, text: r.comment || r.commentText, createdAt: r.createTime || r.updateTime } });\n}\nif (fbItem) {\n  for (const r of (fbItem.json.data || [])) out.push({ json: { platform: 'facebook', id: r.id, author: r.reviewer?.name, rating: r.rating, text: r.review_text, createdAt: r.created_time } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "gs_reviews_lookup",
+      "name": "Deduplicate (seen?)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [ -20, 610 ],
+      "parameters": {
+        "operation": "readRows",
+        "documentId": { "__rl": true, "value": "={{$env.REVIEWS_SHEET_ID}}", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Reviews", "mode": "name" },
+        "filtersUI": {
+          "values": [
+            { "lookupColumn": "reviewId", "lookupValue": "={{$json.id}}" }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google_sheets_cred",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "if_new_review",
+      "name": "Is New Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [ 200, 610 ],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "new_check",
+              "leftValue": "={{$json.reviewId}}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "empty" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "gs_reviews_save",
+      "name": "Save New Review",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [ 420, 520 ],
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "={{$env.REVIEWS_SHEET_ID}}", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Reviews", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "reviewId":  "={{$json.id}}",
+            "platform":  "={{$json.platform}}",
+            "author":    "={{$json.author}}",
+            "rating":    "={{$json.rating}}",
+            "text":      "={{$json.text}}",
+            "createdAt": "={{$json.createdAt}}",
+            "status":    "pending"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google_sheets_cred",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "http_openai",
+      "name": "Draft Reply (OpenAI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ 620, 520 ],
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{`Bearer ${$env.OPENAI_API_KEY}`}}" },
+            { "name": "Content-Type",  "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a customer support manager. Write concise, warm, on-brand review replies (max 90 words). If rating < 4, apologize and offer to make it right. If 5 stars, express gratitude. Avoid coupons or personal data.\"},{\"role\":\"user\",\"content\":\"Business: {{$json.businessName || 'our business'}}. Platform: {{$json.platform}}. Rating: {{$json.rating}}. Review: {{$json.text}}\"}],\"temperature\":0.5}",
+        "options": { "retryOnFail": true, "maxRetries": 2 }
+      }
+    },
+    {
+      "id": "fn_extract_reply",
+      "name": "Extract Model Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [ 820, 520 ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json.choices?.[0]?.message?.content || 'Thank you for your feedback!';\nreturn [{ json: { ...$input.first().json, draft: c } }];"
+      }
+    },
+    {
+      "id": "if_auto_or_manual",
+      "name": "Auto-post or Manual?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [ 1020, 520 ],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "mode_check",
+              "leftValue": "={{$env.REPLY_MODE}}",
+              "rightValue": "auto",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "http_post_google_reply",
+      "name": "Post Reply → Google",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ 1240, 420 ],
+      "parameters": {
+        "url": "={{`https://mybusiness.googleapis.com/v4/accounts/${$env.GBP_ACCOUNT_ID}/locations/${$env.GBP_LOCATION_ID}/reviews/${$json.id}:reply`}}",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{`Bearer ${$env.GBP_ACCESS_TOKEN}`}}" },
+            { "name": "Content-Type",  "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"comment\":\"{{$json.draft}}\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "http_post_fb_reply",
+      "name": "Post Reply → Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ 1240, 620 ],
+      "parameters": {
+        "url": "={{`https://graph.facebook.com/v19.0/${$json.id}/comments`}}",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"message\":\"{{$json.draft}}\",\"access_token\":\"{{$env.FB_ACCESS_TOKEN}}\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "email_manual",
+      "name": "Email Draft for Approval (Manual Mode)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [ 1240, 520 ],
+      "parameters": {
+        "fromEmail": "={{$env.SMTP_USER}}",
+        "toEmail": "={{$env.SMTP_USER}}",
+        "subject": "={{`Review reply draft (${$json.platform} ${$json.id})`}}",
+        "text": "={{`Review:\\n\"${$json.text}\"\\n\\nDraft reply:\\n\"${$json.draft}\"\\n\\nApprove: ${$env.N8N_BASE_URL}/webhook/review-agent/approve?rid=${$json.id}&platform=${$json.platform}\\nReject:  ${$env.N8N_BASE_URL}/webhook/review-agent/reject?rid=${$json.id}&platform=${$json.platform}`}}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "smtp_cred",
+          "name": "SMTP account"
+        }
+      }
+    },
+
+    {
+      "id": "webhook_approve",
+      "name": "Approve Reply (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [ -680, 920 ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "review-agent/approve",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "webhook_reject",
+      "name": "Reject Reply (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [ -680, 1080 ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "review-agent/reject",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "route_approve",
+      "name": "Route Approve → Platform",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [ -450, 920 ],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "platform_check",
+              "leftValue": "={{$json.query.platform}}",
+              "rightValue": "google",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "post_google_manual",
+      "name": "Post Reply (Manual) → Google",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ -240, 880 ],
+      "parameters": {
+        "url": "={{`https://mybusiness.googleapis.com/v4/accounts/${$env.GBP_ACCOUNT_ID}/locations/${$env.GBP_LOCATION_ID}/reviews/${$json.query.rid}:reply`}}",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{`Bearer ${$env.GBP_ACCESS_TOKEN}`}}" },
+            { "name": "Content-Type",  "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"comment\":\"Approved via email link.\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "post_fb_manual",
+      "name": "Post Reply (Manual) → Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [ -240, 1040 ],
+      "parameters": {
+        "url": "={{`https://graph.facebook.com/v19.0/${$json.query.rid}/comments`}}",
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"message\":\"Approved via email link.\",\"access_token\":\"{{$env.FB_ACCESS_TOKEN}}\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "respond_approve",
+      "name": "Respond Approve/Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [ 0, 980 ],
+      "parameters": {
+        "responseCode": 200,
+        "responseBody": "={{ JSON.stringify({ ok: true, message: 'Processed' }) }}"
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Enroll Client (Webhook)":              { "main": [ [ { "node": "Normalize Client Fields",           "type": "main", "index": 0 } ] ] },
+    "Normalize Client Fields":              { "main": [ [ { "node": "Compute First Reminder Date",        "type": "main", "index": 0 } ] ] },
+    "Compute First Reminder Date":          { "main": [ [ { "node": "Clients → Sheets (Append)",          "type": "main", "index": 0 } ] ] },
+    "Clients → Sheets (Append)":            { "main": [ [ { "node": "Return Enroll OK",                   "type": "main", "index": 0 } ] ] },
+
+    "DAILY 10:00 – Send Reminders":         { "main": [ [ { "node": "Clients Due Now",                    "type": "main", "index": 0 } ] ] },
+    "Clients Due Now":                      { "main": [ [ { "node": "Filter Clients Due Today",            "type": "main", "index": 0 } ] ] },
+    "Filter Clients Due Today":             { "main": [ [ { "node": "Build Email Content",                 "type": "main", "index": 0 } ] ] },
+    "Build Email Content":                  { "main": [ [ { "node": "Send Email (SMTP/Gmail)",             "type": "main", "index": 0 }, { "node": "SMS Enabled?", "type": "main", "index": 0 } ] ] },
+    "Send Email (SMTP/Gmail)":              { "main": [ [ { "node": "Update reminder counters",            "type": "main", "index": 0 } ] ] },
+    "SMS Enabled?":                         { "main": [ [ { "node": "Send SMS (HTTP)",                     "type": "main", "index": 0 } ], [ { "node": "Update reminder counters", "type": "main", "index": 0 } ] ] },
+    "Send SMS (HTTP)":                      { "main": [ [ { "node": "Update reminder counters",            "type": "main", "index": 0 } ] ] },
+    "Update reminder counters":             { "main": [ [ { "node": "Clients → Sheets (Update)",           "type": "main", "index": 0 } ] ] },
+
+    "Every 15 min – Monitor Reviews":       { "main": [ [ { "node": "Google Business Profile → List Reviews", "type": "main", "index": 0 }, { "node": "Facebook Page → List Ratings", "type": "main", "index": 0 } ] ] },
+    "Google Business Profile → List Reviews": { "main": [ [ { "node": "Merge & Normalize Reviews",        "type": "main", "index": 0 } ] ] },
+    "Facebook Page → List Ratings":         { "main": [ [ { "node": "Merge & Normalize Reviews",          "type": "main", "index": 1 } ] ] },
+    "Merge & Normalize Reviews":            { "main": [ [ { "node": "Deduplicate (seen?)",                 "type": "main", "index": 0 } ] ] },
+    "Deduplicate (seen?)":                  { "main": [ [ { "node": "Is New Review?",                      "type": "main", "index": 0 } ] ] },
+    "Is New Review?":                       { "main": [ [ { "node": "Save New Review",                     "type": "main", "index": 0 } ], [] ] },
+    "Save New Review":                      { "main": [ [ { "node": "Draft Reply (OpenAI)",                "type": "main", "index": 0 } ] ] },
+    "Draft Reply (OpenAI)":                 { "main": [ [ { "node": "Extract Model Reply",                 "type": "main", "index": 0 } ] ] },
+    "Extract Model Reply":                  { "main": [ [ { "node": "Auto-post or Manual?",                "type": "main", "index": 0 } ] ] },
+    "Auto-post or Manual?":                 { "main": [ [ { "node": "Post Reply → Google",                 "type": "main", "index": 0 } ], [ { "node": "Email Draft for Approval (Manual Mode)", "type": "main", "index": 0 } ] ] },
+    "Post Reply → Google":                  { "main": [ [ { "node": "Post Reply → Facebook",               "type": "main", "index": 0 } ] ] },
+
+    "Approve Reply (Webhook)":              { "main": [ [ { "node": "Route Approve → Platform",            "type": "main", "index": 0 } ] ] },
+    "Reject Reply (Webhook)":               { "main": [ [ { "node": "Respond Approve/Reject",              "type": "main", "index": 0 } ] ] },
+    "Route Approve → Platform":             { "main": [ [ { "node": "Post Reply (Manual) → Google",        "type": "main", "index": 0 } ], [ { "node": "Post Reply (Manual) → Facebook", "type": "main", "index": 0 } ] ] },
+    "Post Reply (Manual) → Google":         { "main": [ [ { "node": "Respond Approve/Reject",              "type": "main", "index": 0 } ] ] },
+    "Post Reply (Manual) → Facebook":       { "main": [ [ { "node": "Respond Approve/Reject",              "type": "main", "index": 0 } ] ] }
+  },
+  "meta": {
+    "templateCredsNote": "Set the following env vars in n8n: CLIENTS_SHEET_ID, REVIEWS_SHEET_ID, SMTP_USER, SMS_ENABLED, SMS_API_URL, GBP_ACCOUNT_ID, GBP_LOCATION_ID, GBP_ACCESS_TOKEN, FB_PAGE_ID, FB_ACCESS_TOKEN, OPENAI_API_KEY, REPLY_MODE (auto or manual), N8N_BASE_URL. Connect Google Sheets OAuth2 and SMTP credentials in the credential manager."
+  },
+  "active": false
+}
